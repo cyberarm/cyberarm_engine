@@ -33,6 +33,9 @@ module CyberarmEngine
       @timers.delete_if(&:dead?)
     end
 
+    def fixed_update(dt)
+    end
+
     def needs_redraw?
       true
     end
@@ -48,6 +51,18 @@ module CyberarmEngine
     end
 
     def gamepad_disconnected(index)
+    end
+
+    def touch_began(touch)
+    end
+
+    def touch_moved(touch)
+    end
+
+    def touch_ended(touch)
+    end
+
+    def touch_cancelled(touch)
     end
 
     def gain_focus
