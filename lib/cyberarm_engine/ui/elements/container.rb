@@ -106,7 +106,7 @@ module CyberarmEngine
 
       def update
         update_scroll if styled(:scroll)
-        @children.each(&:update)
+        @children.select(&:visible?).each(&:update)
       end
 
       # return nil if element was not hit, or array of hit elements if hit, includes self.
