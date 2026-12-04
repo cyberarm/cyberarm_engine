@@ -26,6 +26,14 @@ module CyberarmEngine
       @material_manager = MaterialManager.new
       @shader_manager = ShaderManager.new
       @model_manager = ModelManager.new
+
+      @render_target = nil
+    end
+
+    def render_target=(target)
+      raise "`target` is not a RenderTarget" unless target.is_a?(CyberarmEngine::Renderer::RenderTarget)
+
+      @render_target = target
     end
 
     # ensure that all required data has been loaded (mesh data, textures, etc.)
