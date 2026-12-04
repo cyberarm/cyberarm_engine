@@ -132,7 +132,7 @@ module CyberarmEngine
         @menu.draw
       end
 
-      if @tip && @tip.value.length.positive?
+      if window.current_state == self && @tip && @tip.value.length.positive?
         Gosu.flush
 
         @tip.draw
@@ -208,7 +208,7 @@ module CyberarmEngine
       # handle tooltip
       if same_element
         if @mouse_over && (Gosu.milliseconds - @mouse_moved_at) > tool_tip_delay
-          @tip.value = @mouse_over.tip if @mouse_over
+          @tip.value = @mouse_over.tip
           @tip.x = window.mouse_x
           @tip.x = 0 if @tip.x < 0
           @tip.x = window.width - @tip.width if @tip.x + @tip.width > window.width
