@@ -1,0 +1,90 @@
+module CyberarmEngine
+  class Renderer
+    # Various helpers to smooth over OpenGL's C-ness
+    module OpenGLHelper
+      ### === Buffer Creation === ###
+
+      private def create_generic_buffer(function, count)
+        buffer = " " * 4 * count
+        GL.send(function, count, buffer)
+
+        buffer.unpack("L*")
+      end
+
+      def create_buffers(count)
+        create_generic_buffer(:GenBuffers, count)
+      end
+
+      def create_buffer
+        create_buffers(1).first
+      end
+
+      def create_framebuffers(count)
+        create_generic_buffer(:GenFramebuffers, count)
+      end
+
+      def create_framebuffer
+        create_framebuffers(1).first
+      end
+
+      def create_textures(count)
+        create_generic_buffer(:GenTextures, count)
+      end
+
+      def create_texture
+        create_textures(1).first
+      end
+
+      ### === Buffer Data Packer === ###
+
+      def pack_buffer_data_floats(list)
+        list.pack("f*")
+      end
+
+      def pack_buffer_data_vectornf(element_size, list)
+        first_element = list.first
+
+        raise "element_size must be greater than 0" unless element_size.positive?
+        raise "Number of elements does not cleanly divide by #{element_size}" if (list.size % element_size).nonzero?
+
+        prepped_list = case first_element
+        when CyberarmEngine::Vector
+          case element_size
+          when 1
+            list.map { |v| v.x }.flatten
+          when 2
+            list.map { |v| v.xy }.flatten
+          when 3
+            list.map { |v| v.xyz }.flatten
+          when 4
+            list.map { |v| v.to_a }.flatten
+          else
+            raise "CyberarmEngine::Vector only has 4 elements, not #{element_size}"
+          end
+        when Array
+          raise "Unexpected array size. Expected #{element_size}, got #{first_element.size}" if first_element.size != element_size
+
+          list.flatten
+        when Float
+          list
+        else
+          raise "Unknown element type: #{first_element.class}"
+        end
+
+        prepped_list.pack("f*")
+      end
+
+      def pack_buffer_data_vector2f(list)
+        pack_buffer_data_vectornf(2, list)
+      end
+
+      def pack_buffer_data_vector3f(list)
+        pack_buffer_data_vectornf(3, list)
+      end
+
+      def pack_buffer_data_vector4f(list)
+        pack_buffer_data_vectornf(4, list)
+      end
+    end
+  end
+end
