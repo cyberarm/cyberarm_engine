@@ -83,8 +83,16 @@ module CyberarmEngine
 
     # ensure that all required data has been loaded (mesh data, textures, lights, etc.)
     def prepare(scene)
-      Renderer.model_manager.models.select(&:dirty?).each do |model|
+      @deferred_render_target.setup if @deferred_render_target.pending?
+      @forward_render_target.setup if @forward_render_target.pending?
+      @g_buffer.setup if @g_buffer.pending?
+
+      Renderer.model_manager.models.select(&:pending?).each do |model|
         Renderer.model_manager.setup_model(model)
+      end
+
+      Renderer.shader_manager.shaders.select(&:pending?).each do |shader|
+        Renderer.shader_manager.setup_shader(shader)
       end
     end
 
