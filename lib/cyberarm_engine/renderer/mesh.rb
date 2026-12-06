@@ -12,15 +12,15 @@ module CyberarmEngine
         @normals = []
         @materials = []
 
-        @dirty = false
+        @pending = false
       end
 
       def changed!
-        @dirty = true
+        @pending = true
       end
 
-      def dirty?
-        @dirty
+      def pending?
+        @pending
       end
     end
   end

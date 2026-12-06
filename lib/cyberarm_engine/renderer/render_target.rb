@@ -4,6 +4,7 @@ module CyberarmEngine
     class RenderTarget
       include OpenGLHelper
 
+      attr_reader :width, :height
       def initialize(width:, height:, color_buffer: true, depth_buffer: true)
         @width = width
         @height = height
@@ -17,6 +18,10 @@ module CyberarmEngine
         @framebuffer_id = -1
         @color_buffer_texture = nil
         @depth_buffer_texture = nil
+      end
+
+      def pending?
+        @framebuffer_id.negative?
       end
 
       def setup

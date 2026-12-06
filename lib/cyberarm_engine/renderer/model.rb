@@ -16,7 +16,7 @@ module CyberarmEngine
         CyberarmEngine::Renderer.model_manager.add_model(self)
       end
 
-      def dirty?
+      def pending?
         !@pending_meshes.empty?
       end
 

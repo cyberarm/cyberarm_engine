@@ -4,6 +4,26 @@ module CyberarmEngine
       def initialize
         @textures = []
       end
+
+      def memory_usage
+        0
+      end
+
+      def setup
+      end
+
+      def cleanup
+      end
+
+      def add_texture(texture)
+        @textures << texture
+      end
+
+      def remove_texture(texture)
+        @textures.delete(texture)
+
+        texture.cleanup
+      end
     end
   end
 end
