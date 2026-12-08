@@ -37,7 +37,6 @@ module CyberarmEngine
       text_align text_static text_size
       text_shadow text_shadow_size text_shadow_alpha text_shadow_color
       text_border text_border_size text_border_alpha text_border_color
-      image_width image_height
     ].each do |item|
       define_method(item) do
         @hash[item]

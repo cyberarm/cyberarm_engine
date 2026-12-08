@@ -42,8 +42,8 @@ module CyberarmEngine
           @width = 0
           @height = 0
 
-          _width = dimensional_size(styled(:image_width), :width)
-          _height = dimensional_size(styled(:image_height), :height)
+          _width  = dimensional_size(@style.width,  :width)
+          _height = dimensional_size(@style.height, :height) || (_width.nil? ? @style.text_size : nil)
 
           if _width && _height
             @scale_x = _width.to_f / @image.width
