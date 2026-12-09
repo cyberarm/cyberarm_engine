@@ -166,6 +166,7 @@ module CyberarmEngine
       super
 
       if @active_width != window.width || @active_height != window.height
+        request_repaint
         request_recalculate
         @root_container.publish(:window_size_changed)
       end
