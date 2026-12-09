@@ -209,15 +209,25 @@ module CyberarmEngine
       # handle tooltip
       if same_element
         if @mouse_over && (Gosu.milliseconds - @mouse_moved_at) > tool_tip_delay
-          @tip.value = @mouse_over.tip
+          old_tip_pos_x = @tip.x
+          old_tip_pos_y = @tip.y
+          old_tip_value = @tip.value
+
+          tip_changed = old_tip_value != @mouse_over.tip
+          @tip.value = @mouse_over.tip if tip_changed
+
           @tip.x = window.mouse_x
           @tip.x = 0 if @tip.x < 0
           @tip.x = window.width - @tip.width if @tip.x + @tip.width > window.width
           @tip.y = window.mouse_y - (@tip.height + 5)
           @tip.y = 0 if @tip.y < 0
           @tip.y = window.height - @tip.height if @tip.y + @tip.height > window.height
-          @tip.update
-          @tip.recalculate
+
+          if tip_changed || old_tip_pos_x != @tip.x || old_tip_pos_y != @tip.y
+            @tip.update
+            @tip.recalculate
+            request_repaint
+          end
         else
           @tip.value = ""
         end
