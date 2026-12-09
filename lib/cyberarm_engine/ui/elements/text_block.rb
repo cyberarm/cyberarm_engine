@@ -190,8 +190,6 @@ module CyberarmEngine
 
         if old_width != width || old_height != height
           root.gui_state.request_recalculate
-        else
-          recalculate
         end
 
         if old_value != @raw_text
