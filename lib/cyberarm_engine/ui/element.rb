@@ -374,8 +374,8 @@ module CyberarmEngine
       recalculate_if_size_changed
 
       if @style.dirty?
-        @style.mark_clean!
         stylize
+        @style.mark_clean!
       end
     end
 
