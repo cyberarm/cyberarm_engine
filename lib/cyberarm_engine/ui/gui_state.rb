@@ -40,7 +40,12 @@ module CyberarmEngine
 
       @menu = nil
       @min_drag_distance = 0
+
+      @mouse_moved = true
       @mouse_pos = Vector.new
+      @mouse_moved_at = Gosu.milliseconds
+      @mouse_over_element_at = Gosu.milliseconds
+      @last_mouse_pos = Vector.new(window.mouse_x, window.mouse_y)
     end
 
     def post_setup
@@ -177,38 +182,46 @@ module CyberarmEngine
       return unless window.has_focus?
       return unless window.current_state == self
 
-      # list of containers decending down to hit element
-      new_hit_elements = (@menu || @root_container).hit_element?(window.mouse_x, window.mouse_y)
-      # element the mouse is over, if any.
-      new_mouse_over = new_hit_elements&.find { |c| c.is_a?(CyberarmEngine::Element::Widget) } || new_hit_elements&.last
+      mouse_last_moved_ms = Gosu.milliseconds - @mouse_moved_at
+      same_element = @mouse_over
 
-      # is the currently hit element the same as last hit element?
-      same_element = @mouse_over && new_mouse_over == @mouse_over
+      if @mouse_moved
+        # list of containers decending down to hit element
+        new_hit_elements = (@menu || @root_container).hit_element?(window.mouse_x, window.mouse_y)
+        # element the mouse is over, if any.
+        new_mouse_over = new_hit_elements&.find { |c| c.is_a?(CyberarmEngine::Element::Widget) } || new_hit_elements&.last
 
-      unless @hit_elements == new_hit_elements
-        added_hit_elements = (new_hit_elements || []) - @hit_elements
-        removed_hit_elements = @hit_elements - (new_hit_elements || [])
+        # is the currently hit element the same as last hit element?
+        same_element = @mouse_over && new_mouse_over == @mouse_over
+        @mouse_over_element_at = Gosu.milliseconds unless same_element
 
-        added_hit_elements.each do |e|
-          e.publish(:enter)
-          e.publish(:hover)
+        unless @hit_elements == new_hit_elements
+          added_hit_elements = (new_hit_elements || []) - @hit_elements
+          removed_hit_elements = @hit_elements - (new_hit_elements || [])
+
+          added_hit_elements.each do |e|
+            e.publish(:enter)
+            e.publish(:hover)
+          end
+
+          removed_hit_elements.each do |e|
+            e.publish(:leave)
+          end
         end
 
-        removed_hit_elements.each do |e|
-          e.publish(:leave)
-        end
+        @mouse_over = new_mouse_over
+        @hit_elements = new_hit_elements || []
+
+        redirect_holding_mouse_button(:left) if @mouse_over && Gosu.button_down?(Gosu::MS_LEFT)
+        redirect_holding_mouse_button(:middle) if @mouse_over && Gosu.button_down?(Gosu::MS_MIDDLE)
+        redirect_holding_mouse_button(:right) if @mouse_over && Gosu.button_down?(Gosu::MS_RIGHT)
       end
-
-      @mouse_over = new_mouse_over
-      @hit_elements = new_hit_elements || []
-
-      redirect_holding_mouse_button(:left) if @mouse_over && Gosu.button_down?(Gosu::MS_LEFT)
-      redirect_holding_mouse_button(:middle) if @mouse_over && Gosu.button_down?(Gosu::MS_MIDDLE)
-      redirect_holding_mouse_button(:right) if @mouse_over && Gosu.button_down?(Gosu::MS_RIGHT)
 
       # handle tooltip
       if same_element
-        if @mouse_over && (Gosu.milliseconds - @mouse_moved_at) > tool_tip_delay
+        mouse_last_moved_over_element_ms = Gosu.milliseconds - @mouse_over_element_at
+
+        if @mouse_over && mouse_last_moved_over_element_ms > tool_tip_delay
           old_tip_pos_x = @tip.x
           old_tip_pos_y = @tip.y
           old_tip_value = @tip.value
@@ -229,13 +242,20 @@ module CyberarmEngine
             request_repaint
           end
         else
-          @tip.value = ""
+          @tip.value = "" unless @tip.value.empty?
         end
-      else
-        @mouse_moved_at = Gosu.milliseconds
       end
 
-      @last_mouse_pos = Vector.new(window.mouse_x, window.mouse_y)
+      current_mouse_pos = Vector.new(window.mouse_x, window.mouse_y)
+
+      if current_mouse_pos.distance(@last_mouse_pos).positive?
+        @mouse_moved_at = Gosu.milliseconds
+        @mouse_moved = true
+      else
+        @mouse_moved = false
+      end
+
+      @last_mouse_pos = current_mouse_pos
       @mouse_pos = @last_mouse_pos.clone
 
       @page&.update
