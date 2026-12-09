@@ -19,7 +19,7 @@ module CyberarmEngine
   class StyleData
     def initialize(hash = {})
       @hash = hash
-      @dirty = false
+      @dirty = true
     end
 
     %i[
