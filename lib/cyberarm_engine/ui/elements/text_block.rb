@@ -193,6 +193,7 @@ module CyberarmEngine
         end
 
         if old_value != @raw_text
+          root.gui_state.request_recalculate
           root.gui_state.request_repaint
           publish(:changed, @raw_text)
         end

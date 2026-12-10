@@ -389,6 +389,10 @@ module CyberarmEngine
       false
     end
 
+    def dynamic?
+      false
+    end
+
     def render
     end
 

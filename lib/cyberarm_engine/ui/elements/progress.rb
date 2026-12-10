@@ -71,6 +71,10 @@ module CyberarmEngine
         root.gui_state.request_repaint
       end
 
+      def dynamic?
+        @type == :marquee
+      end
+
       def type=(type)
         @type = type
 

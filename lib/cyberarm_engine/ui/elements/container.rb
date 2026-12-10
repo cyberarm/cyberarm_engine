@@ -4,7 +4,7 @@ module CyberarmEngine
       include Common
 
       attr_accessor :stroke_color, :fill_color
-      attr_reader :children, :gui_state, :scroll_position, :scroll_target_position
+      attr_reader :children, :active_children, :gui_state, :scroll_position, :scroll_target_position
 
       def self.current_container
         @current_container
@@ -34,6 +34,7 @@ module CyberarmEngine
         @text_color = options[:color]
 
         @children = []
+        @active_children = [] if is_root?
 
         event(:window_size_changed)
       end
@@ -105,8 +106,16 @@ module CyberarmEngine
       end
 
       def update
-        update_scroll if styled(:scroll)
-        @children.select(&:visible?).each(&:update)
+        super
+
+        if is_root?
+          update_scroll if styled(:scroll)
+
+          @active_children.select(&:visible?).select { |e| e.is_a?(Container) && e.styled(:scroll) }.each(&:update_scroll)
+          @active_children.select(&:visible?).each(&:update)
+
+          @gui_state.focused&.update
+        end
       end
 
       # return nil if element was not hit, or array of hit elements if hit, includes self.
@@ -186,6 +195,8 @@ module CyberarmEngine
         @cached_scroll_height = nil
 
         if is_root?
+          @active_children.clear
+
           @width  = @style.width = window.width
           @height = @style.height = window.height
         else
@@ -226,6 +237,8 @@ module CyberarmEngine
         # t = Gosu.milliseconds
         # Move children to parent after positioning
         @children.each do |child|
+          root.active_children << child if child.dynamic?
+
           child.x += (@x + styled(:border_thickness_left))
           child.y += (@y + styled(:border_thickness_top))
 
@@ -254,7 +267,13 @@ module CyberarmEngine
 
         recalculate_if_size_changed
 
+        @active_children.uniq! if is_root?
+
         # puts "TOOK: #{Gosu.milliseconds - s}ms to recalculate #{self.class}:0x#{self.object_id.to_s(16)}"
+      end
+
+      def dynamic?
+        styled(:scroll)
       end
 
       def layout
