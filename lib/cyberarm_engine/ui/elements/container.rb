@@ -37,6 +37,47 @@ module CyberarmEngine
         @active_children = [] if is_root?
 
         event(:window_size_changed)
+        event(:begin_drag)
+        event(:drag_update)
+        event(:end_drag)
+
+        subscribe :begin_drag do |_sender, x, y, _button|
+          @dragged = true
+          @drag_scroll_pos = @scroll_position.clone
+          @drag_start_pos = Vector.new(x, y)
+          @last_drag_pos = Vector.new(x, y)
+
+          :handled
+        end
+
+        subscribe :drag_update do |_sender, x, y, _button|
+          if is_a?(Stack)
+            target_pos = -@drag_scroll_pos.y + (@drag_start_pos.y - y)
+            velocity = @last_drag_pos.y - y
+            # pp velocity
+
+            @scroll_position.y = -target_pos
+            @scroll_target_position.y = -(target_pos + velocity) # FIXME: improve velocity behavior
+          else # Flow
+          end
+
+          @last_drag_pos = Vector.new(x, y)
+
+          :handled
+        end
+
+        subscribe :end_drag do
+          @dragged = nil
+          @drag_scroll_pos = nil
+          @last_drag_pos = nil
+          @drag_start_pos = nil
+
+          :handled
+        end
+      end
+
+      def draggable?(button)
+        button == :left && styled(:scroll)
       end
 
       def build
@@ -153,17 +194,19 @@ module CyberarmEngine
       end
 
       def update_scroll
-        dt = window.dt.clamp(0.000001, 0.025)
-        @scroll_position.x += (((@scroll_target_position.x - @scroll_position.x) * (@scroll_speed / 4.0) * 0.98) * dt).round
-        @scroll_position.y += (((@scroll_target_position.y - @scroll_position.y) * (@scroll_speed / 4.0) * 0.98) * dt).round
+        unless @dragged
+          dt = window.dt.clamp(0.000001, 0.025)
+          @scroll_position.x += (((@scroll_target_position.x - @scroll_position.x) * (@scroll_speed / 4.0) * 0.98) * dt).round
+          @scroll_position.y += (((@scroll_target_position.y - @scroll_position.y) * (@scroll_speed / 4.0) * 0.98) * dt).round
 
-        # Scrolled PAST top
-        if @scroll_position.y > 0
-          @scroll_target_position.y = 0
+          # Scrolled PAST top
+          if @scroll_position.y > 0
+            @scroll_target_position.y = 0
 
-        # Scrolled PAST bottom
-        elsif @scroll_position.y < -max_scroll_height
-          @scroll_target_position.y = -max_scroll_height
+          # Scrolled PAST bottom
+          elsif @scroll_position.y < -max_scroll_height
+            @scroll_target_position.y = -max_scroll_height
+          end
         end
 
         if @last_scroll_position != @scroll_position
@@ -403,6 +446,8 @@ module CyberarmEngine
         else
           @scroll_position.y = 0
         end
+
+        @scroll_target_position.y = @scroll_position.y
       end
 
       def value

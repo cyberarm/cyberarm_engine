@@ -385,8 +385,14 @@ module CyberarmEngine
     end
 
     def redirect_holding_mouse_button(button)
-      if !@dragging_element && @mouse_down_on[button] && @mouse_down_on[button].draggable?(button) && @mouse_pos.distance(@mouse_down_position[button]) > @min_drag_distance
-        @dragging_element = @mouse_down_on[button]
+      draggable_element = if @mouse_down_on[button]&.draggable?(button)
+                            @mouse_down_on[button]
+                          else
+                            @hit_elements.reverse.find { |e| e.draggable?(button) }
+                          end
+
+      if !@dragging_element && draggable_element && @mouse_down_position[button] && @mouse_pos.distance(@mouse_down_position[button]) > @min_drag_distance
+        @dragging_element = draggable_element
         @dragging_element.publish(:begin_drag, window.mouse_x, window.mouse_y, button)
       end
 
