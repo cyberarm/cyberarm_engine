@@ -105,7 +105,7 @@ module CyberarmEngine
       end
 
       def dynamic?
-        @focus || @style_event == :active
+        true # @focus || @style_event == :active
       end
 
       def button_down(id)
