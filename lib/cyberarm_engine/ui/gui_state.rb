@@ -209,7 +209,8 @@ module CyberarmEngine
           end
         end
 
-        @mouse_over = new_mouse_over
+        # set mouse_over to dragged element to prevent accidentally clicking buttons and the like
+        @mouse_over = @dragging_element || new_mouse_over
         @hit_elements = new_hit_elements || []
 
         redirect_holding_mouse_button(:left) if @mouse_over && Gosu.button_down?(Gosu::MS_LEFT)

@@ -23,6 +23,7 @@ module CyberarmEngine
         @last_scroll_position = Vector.new(0, 0)
         @scroll_position = Vector.new(0, 0)
         @scroll_target_position = Vector.new(0, 0)
+        @scroll_velocity = Vector.new(0.0, 0.0)
         @scroll_chunk = 120
         @scroll_speed = 40
 
@@ -53,11 +54,11 @@ module CyberarmEngine
         subscribe :drag_update do |_sender, x, y, _button|
           if is_a?(Stack)
             target_pos = -@drag_scroll_pos.y + (@drag_start_pos.y - y)
-            velocity = @last_drag_pos.y - y
-            # pp velocity
+            @scroll_velocity.y = @last_drag_pos.y - y
+            # pp @scroll_velocity.y
 
             @scroll_position.y = -target_pos
-            @scroll_target_position.y = -(target_pos + velocity) # FIXME: improve velocity behavior
+            @scroll_target_position.y = -(target_pos + @scroll_velocity.y) # FIXME: improve velocity behavior
           else # Flow
           end
 
@@ -77,7 +78,7 @@ module CyberarmEngine
       end
 
       def draggable?(button)
-        button == :left && styled(:scroll)
+        button == :left && styled(:scroll) && (height - max_scroll_height).negative?
       end
 
       def build
@@ -109,6 +110,8 @@ module CyberarmEngine
 
       def clear(&block)
         @children.clear
+
+        self.scroll_top = 0
 
         old_container = CyberarmEngine::Element::Container.current_container
 
