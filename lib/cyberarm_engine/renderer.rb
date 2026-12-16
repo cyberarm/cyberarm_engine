@@ -30,6 +30,8 @@ module CyberarmEngine
   # OpenGL 3.3 deferred renderer with forward rendered transparent objects
   # "Owns" all persistent state, i.e. textures, shaders, mesh data, and materials.
   class Renderer
+    OPENGL_CONFIGURATION = {}
+
     # global opengl buffer/memory managers
     @texture_manager = TextureManager.new
     @material_manager = MaterialManager.new
@@ -73,16 +75,56 @@ module CyberarmEngine
       @width = width
       @height = height
 
-      @deferred_render_target = RenderTarget.new(width: width, height: height, color_buffer: true, depth_buffer: true)
+      @deferred_render_target = RenderTarget.new(width: width, height: height, color_buffer: false, depth_buffer: true)
       @forward_render_target = RenderTarget.new(width: width, height: height, color_buffer: true, depth_buffer: true)
       @render_target = @deferred_render_target
       @g_buffer = GBuffer.new(render_target: @render_target)
+    end
 
+    def read_opengl_configuration
+      # reading these values requires a current opengl context, i.e. `Gosu.gl { read_opengl_configuration }`
 
+      int = "    "
+      [
+        GL::MAX_COLOR_ATTACHMENTS,
+        GL::MAX_COMBINED_TEXTURE_IMAGE_UNITS,
+        GL::MAX_CLIP_DISTANCES,
+        GL::MAX_COMBINED_FRAGMENT_UNIFORM_COMPONENTS,
+        GL::MAX_FRAGMENT_UNIFORM_COMPONENTS,
+        GL::MAX_FRAGMENT_UNIFORM_BLOCKS,
+        GL::MAX_COMBINED_VERTEX_UNIFORM_COMPONENTS,
+        GL::MAX_VERTEX_UNIFORM_COMPONENTS,
+        GL::MAX_VERTEX_UNIFORM_BLOCKS,
+        GL::MAX_VARYING_COMPONENTS,
+        GL::MAX_COMBINED_UNIFORM_BLOCKS,
+        GL::MAX_UNIFORM_BLOCK_SIZE,
+        GL::MAX_VARYING_FLOATS,
+        GL::MAX_VERTEX_ATTRIBS,
+        GL::MAX_VERTEX_TEXTURE_IMAGE_UNITS,
+        GL::MAX_VERTEX_OUTPUT_COMPONENTS,
+        GL::MAX_CUBE_MAP_TEXTURE_SIZE,
+        GL::MAX_CUBE_MAP_TEXTURE_SIZE,
+        GL::MAX_RECTANGLE_TEXTURE_SIZE,
+        GL::MAX_TEXTURE_SIZE,
+        GL::MAX_TEXTURE_IMAGE_UNITS,
+        GL::MAX_RENDERBUFFER_SIZE,
+        GL::MAX_VIEWPORT_DIMS,
+        GL::NUM_COMPRESSED_TEXTURE_FORMATS,
+        GL::EXTENSIONS,
+        GL::MAJOR_VERSION,
+        GL::MINOR_VERSION
+      ].each do |var|
+        GL.GetIntegerv(var, int)
+        OPENGL_CONFIGURATION[var] = int.unpack1("L")
+      end
+
+      OPENGL_CONFIGURATION.freeze
     end
 
     # ensure that all required data has been loaded (mesh data, textures, lights, etc.)
     def prepare(scene)
+      read_opengl_configuration unless OPENGL_CONFIGURATION.frozen?
+
       @deferred_render_target.setup if @deferred_render_target.pending?
       @forward_render_target.setup if @forward_render_target.pending?
       @g_buffer.setup if @g_buffer.pending?
@@ -125,31 +167,72 @@ module CyberarmEngine
     # present
     #
     def render(scene)
-      @deferred_render_target.bind do
+      @g_buffer.bind do |framebuffer|
         # Clear out old data
         GL.ClearColor(0.0, 0.0, 0.0, 1.0)
         GL.Clear(GL::COLOR_BUFFER_BIT | GL::DEPTH_BUFFER_BIT)
 
-        depth_prepass(@scene)
+        GL.Viewport(0, 0, framebuffer.width, framebuffer.height)
 
-        deferred_render_pass(@scene)
+        depth_prepass(framebuffer, scene)
 
-        forward_render_pass(@scene)
-
-        post_processing(@scene)
+        deferred_render_pass(framebuffer, scene)
       end
+
+      @forward_render_target.bind do |framebuffer|
+        forward_render_pass(framebuffer, scene)
+      end
+
+      # TODO: Blend deferred and forward render passes together
+
+      # post_processing(framebuffer, scene)
     end
 
-    def depth_prepass(scene)
+    def depth_prepass(framebuffer, scene)
+      GL.Enable(GL::DEPTH_TEST)
+      GL.Disable(GL::BLEND)
+
+      scene.render_objects.each do |renderable|
+        Renderer.model_manager.bind_model(renderable.model) do |model|
+          GL::DrawArrays(GL::TRIANGLES, 0, model.meshes.sum { |m| m.vertices.size } / 3)
+        end
+      end
+
+      GL.Enable(GL::BLEND)
+      GL.Disable(GL::DEPTH_TEST)
     end
 
-    def deferred_render_pass(scene)
+    def deferred_render_pass(framebuffer, scene)
+      GL.Disable(GL::DEPTH_TEST)
+      GL.Enable(GL::BLEND)
+
+      Renderer.shader_manager.shader("g_buffer").bind do |shader|
+        scene.render_objects.each do |renderable|
+          Renderer.model_manager.bind_model(renderable.model) do |model|
+            GL::DrawArrays(GL::TRIANGLES, 0, model.meshes.sum { |m| m.vertices.size } / 3)
+          end
+        end
+      end
+
+      GL.Disable(GL::BLEND)
+      GL.Enable(GL::DEPTH_TEST)
     end
 
-    def forward_render_pass(scene)
+    def forward_render_pass(framebuffer, scene)
     end
 
-    def post_processing(scene)
+    def post_processing(framebuffer, scene)
+    end
+
+    def present(x: 0, y: 0)
+      GL.Viewport(x, y, @width, @height)
+      GL.Disable(GL::DEPTH_TEST)
+      GL.Enable(GL::BLEND)
+
+      Renderer.shader_manager.shader("g_buffer").bind do |shader|
+        # TODO: Render to screen
+        # GL::DrawArrays(GL::TRIANGLES, 0, model.meshes.sum { |m| m.vertices.size } / 3)
+      end
     end
   end
 end

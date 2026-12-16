@@ -129,7 +129,7 @@ module CyberarmEngine
       def bind(&block)
         GL.UseProgram(@program_id)
 
-        block&.call
+        block&.call(self)
 
         unbind if block_given?
       end

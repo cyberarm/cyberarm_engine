@@ -20,7 +20,7 @@ module CyberarmEngine
       end
 
       def shader(name)
-        @shader.find { |s| s.name == name }
+        @shaders.find { |s| s.name == name }
       end
 
       def add_shader(shader)

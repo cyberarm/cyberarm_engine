@@ -2,7 +2,7 @@ module CyberarmEngine
   class Renderer
     class Scene
 
-      attr_reader :active_camera, :cameras, :render_objects, :light_objects
+      attr_reader :active_camera, :cameras, :render_objects, :light_objects, :sound_objects
 
       def initialize
         @cameras = []

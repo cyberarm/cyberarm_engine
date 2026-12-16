@@ -5,29 +5,37 @@ module CyberarmEngine
         @render_target = render_target
 
         @base_color_texture = Renderer::Texture.new(
-          name: "_internal_g_buffer_#{rand(999_999_999)}",
+          name: "_internal_g_buffer_#{object_id}_base_color",
           width: @render_target.width,
           height: @render_target.height,
           pixel_format: GL::RGBA
         )
         @normal_texture = Renderer::Texture.new(
-          name: "_internal_g_buffer_#{rand(999_999_999)}",
+          name: "_internal_g_buffer_#{object_id}_normal",
           width: @render_target.width,
           height: @render_target.height,
           pixel_format: GL::RGB
         )
         @position_texture = Renderer::Texture.new(
-          name: "_internal_g_buffer_#{rand(999_999_999)}",
+          name: "_internal_g_buffer_#{object_id}_position",
           width: @render_target.width,
           height: @render_target.height,
           pixel_format: GL::RGB
         )
         @occulsion_metallness_roughness_ior_texture = Renderer::Texture.new(
-          name: "_internal_g_buffer_#{rand(999_999_999)}",
+          name: "_internal_g_buffer_#{object_id}_omri",
           width: @render_target.width,
           height: @render_target.height,
           pixel_format: GL::RGBA
         )
+      end
+
+      def width
+        @render_target.width
+      end
+
+      def height
+        @render_target.height
       end
 
       def pending?
@@ -53,25 +61,40 @@ module CyberarmEngine
 
           texture.setup
         end
-      end
 
-      # Notify texture manager that we've no longer using some textures
-      def cleanup
-      end
-
-      def bind(&block)
         @render_target.bind do
-          glClearColor(0.0, 0.0, 0.0, 1.0)
-          glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT)
+          textures.each do |texture|
+            GL.FramebufferTexture2D(
+              GL::FRAMEBUFFER,
+              GL::COLOR_ATTACHMENT0 + @render_target.next_color_attachment_index,
+              texture.target,
+              texture.id,
+              0
+            )
+          end
+        end
+      end
 
-          glFramebufferTexture2D(GL_FRAMEBUFFER, )
-          block&.call
+      # Notify texture manager that we're no longer using some textures
+      def cleanup
+        [
+          @base_color_texture,
+          @normal_texture,
+          @position_texture,
+          @occulsion_metallness_roughness_ior_texture
+        ].each(&:cleanup)
+      end
+
+      def bind(mode = GL::FRAMEBUFFER, &block)
+        @render_target.bind(mode) do
+          block&.call(self)
 
           unbind if block_given?
         end
       end
 
       def unbind
+        @render_target.unbind
       end
     end
   end

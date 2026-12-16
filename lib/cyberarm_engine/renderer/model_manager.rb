@@ -72,6 +72,7 @@ module CyberarmEngine
         GL.BindBuffer(GL::ARRAY_BUFFER, model_data.positions_vbo_id)
         GL.BufferData(GL::ARRAY_BUFFER, data_size, blob, GL::STATIC_DRAW)
         GL.VertexAttribPointer(0, 3, GL::FLOAT, GL::FALSE, 0, nil)
+        GL.EnableVertexAttribArray(0)
 
         # normals
         data = model.meshes.map { |m| m.normals }.flatten
@@ -82,6 +83,7 @@ module CyberarmEngine
         GL.BindBuffer(GL::ARRAY_BUFFER, model_data.normals_vbo_id)
         GL.BufferData(GL::ARRAY_BUFFER, data_size, blob, GL::STATIC_DRAW)
         GL.VertexAttribPointer(1, 3, GL::FLOAT, GL::FALSE, 0, nil)
+        GL.EnableVertexAttribArray(1)
 
         # uvs
 
@@ -93,7 +95,17 @@ module CyberarmEngine
         pp @model_data
       end
 
-      def bind_model(model)
+      def bind_model(model, &block)
+        data = @model_data[model.object_id]
+        GL.BindVertexArray(data.vao_id)
+
+        block&.call(model, data)
+
+        unbind_model(model) if block_given?
+      end
+
+      def unbind_model(model)
+        GL.BindVertexArray(0)
       end
 
       def remove_model(model)

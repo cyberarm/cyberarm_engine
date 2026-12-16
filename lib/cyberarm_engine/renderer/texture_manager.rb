@@ -21,8 +21,7 @@ module CyberarmEngine
 
       def remove_texture(texture)
         @textures.delete(texture)
-
-        texture.cleanup
+        texture.delete_texture(@texture_id)
       end
     end
   end

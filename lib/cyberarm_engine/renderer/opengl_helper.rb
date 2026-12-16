@@ -11,12 +11,24 @@ module CyberarmEngine
         buffer.unpack("L*")
       end
 
+      private def delete_generic_buffers(function, list)
+        GL.send(function, count, list.pack("L*"))
+      end
+
       def create_buffers(count)
         create_generic_buffer(:GenBuffers, count)
       end
 
       def create_buffer
         create_buffers(1).first
+      end
+
+      def delete_buffers(list)
+        delete_generic_buffers(:DeleteBuffers, list)
+      end
+
+      def delete_buffer(id)
+        delete_buffers([id])
       end
 
       def create_framebuffers(count)
@@ -27,12 +39,28 @@ module CyberarmEngine
         create_framebuffers(1).first
       end
 
+      def delete_framebuffers(list)
+        delete_generic_buffers(:DeleteFramebuffers, list)
+      end
+
+      def delete_framebuffer(id)
+        delete_framebuffers([id])
+      end
+
       def create_textures(count)
         create_generic_buffer(:GenTextures, count)
       end
 
       def create_texture
         create_textures(1).first
+      end
+
+      def delete_textures(list)
+        delete_generic_buffers(:DeleteTextures, list)
+      end
+
+      def delete_texture(id)
+        delete_textures([id])
       end
 
       ### === Buffer Data Packer === ###
