@@ -49,11 +49,16 @@ module CyberarmEngine
       def setup_model(model)
         model_data = @model_data[model.object_id]
         model_data.positions_vbo_id = create_buffer if model_data.positions_vbo_id.negative?
+        gl_error!
         model_data.normals_vbo_id = create_buffer if model_data.normals_vbo_id.negative?
+        gl_error!
         model_data.uvs_vbo_id = create_buffer if model_data.uvs_vbo_id.negative?
+        gl_error!
         model_data.materials_vbo_id = create_buffer if model_data.materials_vbo_id.negative?
+        gl_error!
 
-        model_data.vao_id = create_buffer if model_data.vao_id.negative?
+        model_data.vao_id = create_vertex_array if model_data.vao_id.negative?
+        gl_error!
 
         while (hash = model.pending_meshes.shift)
           model.commit_mesh(hash)
@@ -62,6 +67,7 @@ module CyberarmEngine
         model_data.memory_usage = 0
 
         GL.BindVertexArray(model_data.vao_id)
+        gl_error!
 
         # positions
         data = model.meshes.map { |m| m.vertices }.flatten
@@ -70,9 +76,13 @@ module CyberarmEngine
         model_data.memory_usage += data_size
 
         GL.BindBuffer(GL::ARRAY_BUFFER, model_data.positions_vbo_id)
+        gl_error!
         GL.BufferData(GL::ARRAY_BUFFER, data_size, blob, GL::STATIC_DRAW)
+        gl_error!
         GL.VertexAttribPointer(0, 3, GL::FLOAT, GL::FALSE, 0, nil)
+        gl_error!
         GL.EnableVertexAttribArray(0)
+        gl_error!
 
         # normals
         data = model.meshes.map { |m| m.normals }.flatten
@@ -81,16 +91,22 @@ module CyberarmEngine
         model_data.memory_usage += data_size
 
         GL.BindBuffer(GL::ARRAY_BUFFER, model_data.normals_vbo_id)
+        gl_error!
         GL.BufferData(GL::ARRAY_BUFFER, data_size, blob, GL::STATIC_DRAW)
+        gl_error!
         GL.VertexAttribPointer(1, 3, GL::FLOAT, GL::FALSE, 0, nil)
+        gl_error!
         GL.EnableVertexAttribArray(1)
+        gl_error!
 
         # uvs
 
         # material ids
 
         GL.BindVertexArray(0)
-        GL.BindBuffer(GL::ARRAY_BUFFER, 0)
+        gl_error!
+         GL.BindBuffer(GL::ARRAY_BUFFER, 0)
+        gl_error!
 
         pp @model_data
       end
@@ -98,14 +114,17 @@ module CyberarmEngine
       def bind_model(model, &block)
         data = @model_data[model.object_id]
         GL.BindVertexArray(data.vao_id)
+        gl_error!
 
         block&.call(model, data)
+        gl_error!
 
         unbind_model(model) if block_given?
       end
 
       def unbind_model(model)
         GL.BindVertexArray(0)
+        gl_error!
       end
 
       def remove_model(model)

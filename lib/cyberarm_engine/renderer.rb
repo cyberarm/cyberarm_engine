@@ -1,6 +1,8 @@
 require "opengl"
+require "glu"
 
 GL.load_lib
+GLU.load_lib
 
 require_relative "renderer/opengl_helper"
 
@@ -30,6 +32,9 @@ module CyberarmEngine
   # OpenGL 3.3 deferred renderer with forward rendered transparent objects
   # "Owns" all persistent state, i.e. textures, shaders, mesh data, and materials.
   class Renderer
+    include OpenGLHelper
+    extend OpenGLHelper
+
     OPENGL_CONFIGURATION = {}
 
     # global opengl buffer/memory managers
@@ -38,6 +43,8 @@ module CyberarmEngine
     @shader_manager = ShaderManager.new
     @model_manager = ModelManager.new
     @light_manager = LightManager.new
+
+    @screen_vbo = -1
 
     def self.texture_manager
       @texture_manager
@@ -57,6 +64,65 @@ module CyberarmEngine
 
     def self.light_manager
       @light_manager
+    end
+
+    def self.screen_vao_bind(&block)
+      GL.BindVertexArray(@screen_vao_id)
+
+      block&.call
+
+      screen_vao_unbind if block_given?
+    end
+
+    def self.screen_vao_unbind
+      GL.BindVertexArray(0)
+    end
+
+    def self.screen_vao_setup
+      return @screen_vao_id if @screen_vao_id
+
+      # X, Y, Z, U, V
+      vertices = [
+        -1.0, -1.0, 0.0, 0.0, 0.0,
+         1.0, -1.0, 0.0, 1.0, 0.0,
+        -1.0,  1.0, 0.0, 0.0, 1.0,
+
+        -1.0,  1.0, 0.0,0.0, 1.0,
+         1.0, -1.0, 0.0,1.0, 0.0,
+         1.0,  1.0, 0.0, 1.0, 1.0
+      ]
+
+      vao_id = create_vertex_array
+      gl_error!
+
+      buffer_id = create_buffer
+      gl_error!
+
+      data_size = vertices.size * Fiddle::SIZEOF_FLOAT
+      blob = pack_buffer_data_floats(vertices)
+      pp blob
+
+      GL.BindVertexArray(vao_id)
+      gl_error!
+
+      GL.BindBuffer(GL::ARRAY_BUFFER, buffer_id)
+      gl_error!
+      GL.BufferData(GL::ARRAY_BUFFER, data_size, blob, GL::STATIC_DRAW)
+      gl_error!
+      GL.VertexAttribPointer(0, 3, GL::FLOAT, GL::FALSE, 5 * Fiddle::SIZEOF_FLOAT, 0)
+      gl_error!
+      GL.VertexAttribPointer(1, 2, GL::FLOAT, GL::FALSE, 5 * Fiddle::SIZEOF_FLOAT, 3 * Fiddle::SIZEOF_FLOAT)
+      gl_error!
+      GL.EnableVertexAttribArray(0)
+      gl_error!
+      GL.EnableVertexAttribArray(1)
+      gl_error!
+
+      GL.BindVertexArray(0)
+      gl_error!
+      @screen_vao_id = vao_id
+      pp @screen_vao_id
+
     end
 
     # Get estimated gpu memory usage from all managers, in bytes
@@ -110,11 +176,12 @@ module CyberarmEngine
         GL::MAX_RENDERBUFFER_SIZE,
         GL::MAX_VIEWPORT_DIMS,
         GL::NUM_COMPRESSED_TEXTURE_FORMATS,
-        GL::EXTENSIONS,
+        # GL::EXTENSIONS,
         GL::MAJOR_VERSION,
         GL::MINOR_VERSION
       ].each do |var|
         GL.GetIntegerv(var, int)
+        gl_error!
         OPENGL_CONFIGURATION[var] = int.unpack1("L")
       end
 
@@ -124,17 +191,26 @@ module CyberarmEngine
     # ensure that all required data has been loaded (mesh data, textures, lights, etc.)
     def prepare(scene)
       read_opengl_configuration unless OPENGL_CONFIGURATION.frozen?
+      gl_error!
 
       @deferred_render_target.setup if @deferred_render_target.pending?
+      gl_error!
       @forward_render_target.setup if @forward_render_target.pending?
+      gl_error!
       @g_buffer.setup if @g_buffer.pending?
+      gl_error!
+
+      Renderer.screen_vao_setup
+      gl_error!
 
       Renderer.model_manager.models.select(&:pending?).each do |model|
         Renderer.model_manager.setup_model(model)
+        gl_error!
       end
 
       Renderer.shader_manager.shaders.select(&:pending?).each do |shader|
         Renderer.shader_manager.setup_shader(shader)
+        gl_error!
       end
     end
 
@@ -170,17 +246,23 @@ module CyberarmEngine
       @g_buffer.bind do |framebuffer|
         # Clear out old data
         GL.ClearColor(0.0, 0.0, 0.0, 1.0)
+        gl_error!
         GL.Clear(GL::COLOR_BUFFER_BIT | GL::DEPTH_BUFFER_BIT)
+        gl_error!
 
         GL.Viewport(0, 0, framebuffer.width, framebuffer.height)
+        gl_error!
 
         depth_prepass(framebuffer, scene)
+        gl_error!
 
         deferred_render_pass(framebuffer, scene)
+        gl_error!
       end
 
       @forward_render_target.bind do |framebuffer|
         forward_render_pass(framebuffer, scene)
+        gl_error!
       end
 
       # TODO: Blend deferred and forward render passes together
@@ -189,33 +271,52 @@ module CyberarmEngine
     end
 
     def depth_prepass(framebuffer, scene)
+      return
       GL.Enable(GL::DEPTH_TEST)
+      gl_error!
       GL.Disable(GL::BLEND)
+      gl_error!
 
       scene.render_objects.each do |renderable|
         Renderer.model_manager.bind_model(renderable.model) do |model|
-          GL::DrawArrays(GL::TRIANGLES, 0, model.meshes.sum { |m| m.vertices.size } / 3)
+          GL::DrawArrays(GL::TRIANGLES, 0, model.meshes.sum { |m| m.vertices.size })
+          gl_error!
         end
       end
 
       GL.Enable(GL::BLEND)
+      gl_error!
       GL.Disable(GL::DEPTH_TEST)
+      gl_error!
     end
 
     def deferred_render_pass(framebuffer, scene)
-      GL.Disable(GL::DEPTH_TEST)
+      # GL.Disable(GL::DEPTH_TEST)
+      GL.Enable(GL::DEPTH_TEST)
+      gl_error!
       GL.Enable(GL::BLEND)
+      gl_error!
 
       Renderer.shader_manager.shader("g_buffer").bind do |shader|
         scene.render_objects.each do |renderable|
           Renderer.model_manager.bind_model(renderable.model) do |model|
-            GL::DrawArrays(GL::TRIANGLES, 0, model.meshes.sum { |m| m.vertices.size } / 3)
+            # shader.uniform_transform(
+            #   "uniform_mvp",
+            #   CyberarmEngine::Transform.identity *
+            #   CyberarmEngine::Transform.identity *
+            #   CyberarmEngine::Renderer::Camera.new.perspective(90.0, @width.to_f / @height, 0.001, 10_000.0)
+            # )
+            shader.uniform_float("cakeman", 1.0)
+            GL::DrawArrays(GL::TRIANGLES, 0, model.meshes.sum { |m| m.vertices.size })
+            gl_error!
           end
         end
       end
 
       GL.Disable(GL::BLEND)
+      gl_error!
       GL.Enable(GL::DEPTH_TEST)
+      gl_error!
     end
 
     def forward_render_pass(framebuffer, scene)
@@ -226,12 +327,20 @@ module CyberarmEngine
 
     def present(x: 0, y: 0)
       GL.Viewport(x, y, @width, @height)
+      gl_error!
       GL.Disable(GL::DEPTH_TEST)
+      gl_error!
       GL.Enable(GL::BLEND)
+      gl_error!
 
-      Renderer.shader_manager.shader("g_buffer").bind do |shader|
-        # TODO: Render to screen
-        # GL::DrawArrays(GL::TRIANGLES, 0, model.meshes.sum { |m| m.vertices.size } / 3)
+      Renderer.shader_manager.shader("passthrough").bind do |shader|
+        Renderer.screen_vao_bind do
+          GL.ActiveTexture(GL::TEXTURE0)
+          @g_buffer.base_color_texture.bind do
+            GL::DrawArrays(GL::TRIANGLES, 0, 6)
+            gl_error!
+          end
+        end
       end
     end
   end

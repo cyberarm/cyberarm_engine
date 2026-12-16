@@ -1,6 +1,7 @@
 module CyberarmEngine
   class Renderer
     class GBuffer
+      attr_reader :render_target, :base_color_texture, :normal_texture, :position_texture, :occulsion_metallness_roughness_ior_texture
       def initialize(render_target:)
         @render_target = render_target
 
@@ -87,7 +88,25 @@ module CyberarmEngine
 
       def bind(mode = GL::FRAMEBUFFER, &block)
         @render_target.bind(mode) do
+          GL.ActiveTexture(GL::TEXTURE0)
+          @base_color_texture.bind
+          GL.ActiveTexture(GL::TEXTURE1)
+          @normal_texture.bind
+          GL.ActiveTexture(GL::TEXTURE2)
+          @position_texture.bind
+          GL.ActiveTexture(GL::TEXTURE3)
+          @occulsion_metallness_roughness_ior_texture.bind
+
           block&.call(self)
+
+          GL.ActiveTexture(GL::TEXTURE0)
+          @base_color_texture.unbind
+          GL.ActiveTexture(GL::TEXTURE1)
+          @normal_texture.unbind
+          GL.ActiveTexture(GL::TEXTURE2)
+          @position_texture.unbind
+          GL.ActiveTexture(GL::TEXTURE3)
+          @occulsion_metallness_roughness_ior_texture.unbind
 
           unbind if block_given?
         end

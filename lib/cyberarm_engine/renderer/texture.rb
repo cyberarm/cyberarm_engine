@@ -35,13 +35,18 @@ module CyberarmEngine
         raise "No. Texture already setup!" if @texture_id.positive?
 
         @texture_id = create_texture
+        gl_error!
 
         bind do
           # FIXME: These parameters should be configurable
           parameter(GL::TEXTURE_MIN_FILTER, GL::NEAREST)
+          gl_error!
           parameter(GL::TEXTURE_MAG_FILTER, GL::NEAREST)
+          gl_error!
           parameter(GL::TEXTURE_WRAP_S, GL::CLAMP_TO_EDGE)
+          gl_error!
           parameter(GL::TEXTURE_WRAP_T, GL::CLAMP_TO_EDGE)
+          gl_error!
 
           GL.TexImage2D(
             @target,
@@ -54,6 +59,7 @@ module CyberarmEngine
             @pixel_type,
             @blob ? @blob : nil
           )
+          gl_error!
         end
       end
 
@@ -89,6 +95,7 @@ module CyberarmEngine
         else
           raise "Unknown parameter type: #{param.class}, expected Float or Integer"
         end
+        gl_error!
       end
 
       def unbind

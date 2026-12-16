@@ -48,9 +48,12 @@ module CyberarmEngine
         raise "No. RenderTarget already setup!" if @framebuffer_id.positive?
 
         @framebuffer_id = create_framebuffer
+        gl_error!
 
         @color_buffer_texture.setup if @color_buffer_texture&.pending?
+        gl_error!
         @depth_buffer_texture.setup if @depth_buffer_texture&.pending?
+        gl_error!
 
         bind do
           if @color_buffer
@@ -61,6 +64,7 @@ module CyberarmEngine
               @color_buffer_texture.id,
               0
             )
+            gl_error!
           end
 
           GL.FramebufferTexture2D(
@@ -70,16 +74,20 @@ module CyberarmEngine
             @depth_buffer_texture.id,
             0
           )
+          gl_error!
 
           status = GL.CheckFramebufferStatus(GL::FRAMEBUFFER)
           pp [:framebuffer_status, status, GL::FRAMEBUFFER_COMPLETE]
+          gl_error!
         end
       end
 
       def bind(mode = GL::FRAMEBUFFER, &block)
         GL.BindFramebuffer(mode, @framebuffer_id)
+        gl_error!
 
         block&.call(self)
+        gl_error!
 
         unbind if block_given?
       end
@@ -113,6 +121,7 @@ module CyberarmEngine
 
       def unbind
         GL.BindFramebuffer(GL::FRAMEBUFFER, 0)
+        gl_error!
       end
     end
   end

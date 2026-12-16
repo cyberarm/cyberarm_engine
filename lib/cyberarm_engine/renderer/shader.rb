@@ -139,7 +139,51 @@ module CyberarmEngine
       end
 
       def get_uniform_location(name)
-        GL.GetUniformLocation(@program_id, name)
+        location = GL.GetUniformLocation(@program_id, name)
+
+        raise "Invalid uniform name: `#{name}` (is it used in the shader? `#{@name}`, location: #{location})" unless location.positive?
+
+        value
+      end
+
+      def uniform_transform(name, transform)
+        location = get_uniform_location(name)
+
+        glUniformMatrix4fv(location, 1, GL_FALSE, transform.to_gl.pack("F16"))
+      end
+
+      def uniform_boolean(name, value)
+        uniform_integer(name, value == true ? 1 : 0)
+      end
+
+      def uniform_integer(name, value)
+        location = get_uniform_location(name)
+
+        glUniform1i(location, value)
+      end
+
+      def uniform_float(name, value)
+        location = get_uniform_location(name)
+
+        glUniform1f(location, value)
+      end
+
+      def uniform_vec2(name, vector)
+        location = get_uniform_location(name)
+
+        glUniform2f(location, vector.x, vector.y)
+      end
+
+      def uniform_vec3(name, vector)
+        location = get_uniform_location(name)
+
+        glUniform3f(location, vector.x, vector.y, vector.z)
+      end
+
+      def uniform_vec4(name, vector)
+        location = get_uniform_location(name)
+
+        glUniform4f(location, vector.x, vector.y, vector.z, vector.w)
       end
     end
   end

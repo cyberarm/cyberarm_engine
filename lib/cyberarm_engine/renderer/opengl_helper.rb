@@ -2,6 +2,14 @@ module CyberarmEngine
   class Renderer
     # Various helpers to smooth over OpenGL's C-ness
     module OpenGLHelper
+      def gl_error!
+        e = GL.GetError
+        if e != GL::NO_ERROR
+          warn "OpenGL error detected by handler at: #{caller[0]}"
+          warn "    #{GLU.ErrorString(e)} (#{e})\n"
+        end
+      end
+
       ### === Buffer Creation === ###
 
       private def create_generic_buffer(function, count)
@@ -45,6 +53,22 @@ module CyberarmEngine
 
       def delete_framebuffer(id)
         delete_framebuffers([id])
+      end
+
+      def create_vertex_arrays(count)
+        create_generic_buffer(:GenVertexArrays, count)
+      end
+
+      def create_vertex_array
+        create_vertex_arrays(1).first
+      end
+
+      def delete_vertex_arrays(list)
+        delete_generic_buffers(:DeleteVertexArrays, list)
+      end
+
+      def delete_vertex_array(id)
+        delete_vertex_arrays([id])
       end
 
       def create_textures(count)

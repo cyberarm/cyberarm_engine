@@ -3,6 +3,11 @@ module CyberarmEngine
     # TODO: implement gluPerspective
     #       see: https://wikis.khronos.org/opengl/GluPerspective_code
     class Camera
+      def initialize(position: CyberarmEngine::Vector.new, orientation: CyberarmEngine::Vector.new(0, 0, 0))
+        @position = position
+        @orientation = orientation
+      end
+
       def perspective(fov_y_degrees, aspect_ratio, near_plane, far_plane)
         ymax = near_plane * Math.tan(fov_y_degrees * Math::PI / 360.0)
         xmax = ymax * aspect_ratio
