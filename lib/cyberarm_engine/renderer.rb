@@ -100,7 +100,6 @@ module CyberarmEngine
 
       data_size = vertices.size * Fiddle::SIZEOF_FLOAT
       blob = pack_buffer_data_floats(vertices)
-      pp blob
 
       GL.BindVertexArray(vao_id)
       gl_error!
@@ -145,6 +144,8 @@ module CyberarmEngine
       @forward_render_target = RenderTarget.new(width: width, height: height, color_buffer: true, depth_buffer: true)
       @render_target = @deferred_render_target
       @g_buffer = GBuffer.new(render_target: @render_target)
+
+      @debug_texture = Texture.from_gosu_image(name: "default", image: Gosu::Image.new("#{CYBERARM_ENGINE_ROOT_PATH}/assets/textures/default.png"))
     end
 
     def read_opengl_configuration
@@ -191,6 +192,9 @@ module CyberarmEngine
     # ensure that all required data has been loaded (mesh data, textures, lights, etc.)
     def prepare(scene)
       read_opengl_configuration unless OPENGL_CONFIGURATION.frozen?
+      gl_error!
+
+      @debug_texture.setup if @debug_texture.pending?
       gl_error!
 
       @deferred_render_target.setup if @deferred_render_target.pending?
@@ -291,8 +295,8 @@ module CyberarmEngine
     end
 
     def deferred_render_pass(framebuffer, scene)
-      # GL.Disable(GL::DEPTH_TEST)
-      GL.Enable(GL::DEPTH_TEST)
+      GL.Disable(GL::DEPTH_TEST)
+      # GL.Enable(GL::DEPTH_TEST)
       gl_error!
       GL.Enable(GL::BLEND)
       gl_error!
@@ -300,13 +304,12 @@ module CyberarmEngine
       Renderer.shader_manager.shader("g_buffer").bind do |shader|
         scene.render_objects.each do |renderable|
           Renderer.model_manager.bind_model(renderable.model) do |model|
-            # shader.uniform_transform(
-            #   "uniform_mvp",
-            #   CyberarmEngine::Transform.identity *
-            #   CyberarmEngine::Transform.identity *
-            #   CyberarmEngine::Renderer::Camera.new.perspective(90.0, @width.to_f / @height, 0.001, 10_000.0)
-            # )
-            shader.uniform_float("cakeman", 1.0)
+            shader.uniform_transform(
+              "uniform_mvp",
+              CyberarmEngine::Transform.identity *
+              CyberarmEngine::Transform.identity *
+              CyberarmEngine::Renderer::Camera.new.perspective(90.0, @width.to_f / @height, 0.001, 10_000.0)
+            )
             GL::DrawArrays(GL::TRIANGLES, 0, model.meshes.sum { |m| m.vertices.size })
             gl_error!
           end
@@ -336,7 +339,8 @@ module CyberarmEngine
       Renderer.shader_manager.shader("passthrough").bind do |shader|
         Renderer.screen_vao_bind do
           GL.ActiveTexture(GL::TEXTURE0)
-          @g_buffer.base_color_texture.bind do
+          # @g_buffer.base_color_texture.bind do
+          @debug_texture.bind do
             GL::DrawArrays(GL::TRIANGLES, 0, 6)
             gl_error!
           end

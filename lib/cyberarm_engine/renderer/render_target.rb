@@ -4,7 +4,7 @@ module CyberarmEngine
     class RenderTarget
       include OpenGLHelper
 
-      attr_reader :width, :height
+      attr_reader :width, :height, :color_buffer_texture, :depth_buffer_texture
       def initialize(width:, height:, color_buffer: true, depth_buffer: true)
         @width = width
         @height = height

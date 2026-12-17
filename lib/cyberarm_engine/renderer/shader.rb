@@ -29,13 +29,11 @@ module CyberarmEngine
 
       # compile and link shader
       def setup
-        status = " " * 4
-        error_buffer = " " * 1024
-
         # compile shader parts
         vertex_shader = nil
         fragment_shader = nil
         [:vertex, :fragment].each do |type|
+          status = " " * 4
           shader_type = nil
           shader_source = nil
 
@@ -52,9 +50,16 @@ module CyberarmEngine
           GL.ShaderSource(shader_part, 1, [shader_source].pack("p"), nil)
           GL.CompileShader(shader_part)
 
-          GL.GetShaderiv(shader_part, GL::COMPILE_STATUS, status)
+          GL.GetShaderiv(shader_part, GL::INFO_LOG_LENGTH, status)
+          buffer_length = status.unpack1("L")
 
-          if status.unpack1("L").zero?
+          GL.GetShaderiv(shader_part, GL::COMPILE_STATUS, status)
+          status = status.unpack1("L")
+
+          # Errors or warnings?
+          if status.zero? || buffer_length.positive?
+            error_buffer = " " * buffer_length
+
             # report error
             GL.GetShaderInfoLog(shader_part, error_buffer.size, nil, error_buffer)
 
@@ -75,6 +80,7 @@ module CyberarmEngine
         GL.AttachShader(@program_id, fragment_shader)
         GL.LinkProgram(@program_id)
 
+        status = " " * 4
         GL.GetProgramiv(@program_id, GL::LINK_STATUS, status)
 
         if status.unpack1("L").zero?
@@ -141,15 +147,15 @@ module CyberarmEngine
       def get_uniform_location(name)
         location = GL.GetUniformLocation(@program_id, name)
 
-        raise "Invalid uniform name: `#{name}` (is it used in the shader? `#{@name}`, location: #{location})" unless location.positive?
+        raise "Invalid uniform name: `#{name}` (is it used in the shader? `#{@name}`, location: #{location})" if location.negative?
 
-        value
+        location
       end
 
       def uniform_transform(name, transform)
         location = get_uniform_location(name)
 
-        glUniformMatrix4fv(location, 1, GL_FALSE, transform.to_gl.pack("F16"))
+        GL.UniformMatrix4fv(location, 1, GL::FALSE, transform.to_gl.pack("F16"))
       end
 
       def uniform_boolean(name, value)
@@ -159,31 +165,31 @@ module CyberarmEngine
       def uniform_integer(name, value)
         location = get_uniform_location(name)
 
-        glUniform1i(location, value)
+        GL.Uniform1i(location, value)
       end
 
       def uniform_float(name, value)
         location = get_uniform_location(name)
 
-        glUniform1f(location, value)
+        GL.Uniform1f(location, value)
       end
 
       def uniform_vec2(name, vector)
         location = get_uniform_location(name)
 
-        glUniform2f(location, vector.x, vector.y)
+        GL.Uniform2f(location, vector.x, vector.y)
       end
 
       def uniform_vec3(name, vector)
         location = get_uniform_location(name)
 
-        glUniform3f(location, vector.x, vector.y, vector.z)
+        GL.Uniform3f(location, vector.x, vector.y, vector.z)
       end
 
       def uniform_vec4(name, vector)
         location = get_uniform_location(name)
 
-        glUniform4f(location, vector.x, vector.y, vector.z, vector.w)
+        GL.Uniform4f(location, vector.x, vector.y, vector.z, vector.w)
       end
     end
   end
