@@ -158,7 +158,7 @@ module CyberarmEngine
           @active_children.select(&:visible?).select { |e| e.is_a?(Container) && e.styled(:scroll) }.each(&:update_scroll)
           @active_children.select(&:visible?).each(&:update)
 
-          @gui_state.focused&.update
+          @gui_state.focused&.update if @gui_state.focused != self
         end
       end
 
