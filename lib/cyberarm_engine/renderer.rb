@@ -108,13 +108,13 @@ module CyberarmEngine
       gl_error!
       GL.BufferData(GL::ARRAY_BUFFER, data_size, blob, GL::STATIC_DRAW)
       gl_error!
-      GL.VertexAttribPointer(0, 3, GL::FLOAT, GL::FALSE, 5 * Fiddle::SIZEOF_FLOAT, 0)
-      gl_error!
-      GL.VertexAttribPointer(1, 2, GL::FLOAT, GL::FALSE, 5 * Fiddle::SIZEOF_FLOAT, 3 * Fiddle::SIZEOF_FLOAT)
-      gl_error!
       GL.EnableVertexAttribArray(0)
       gl_error!
+      GL.VertexAttribPointer(0, 3, GL::FLOAT, GL::FALSE, 5 * Fiddle::SIZEOF_FLOAT, 0)
+      gl_error!
       GL.EnableVertexAttribArray(1)
+      gl_error!
+      GL.VertexAttribPointer(1, 2, GL::FLOAT, GL::FALSE, 5 * Fiddle::SIZEOF_FLOAT, 3 * Fiddle::SIZEOF_FLOAT)
       gl_error!
 
       GL.BindVertexArray(0)
