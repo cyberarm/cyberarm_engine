@@ -4,7 +4,7 @@ module CyberarmEngine
       include Common
 
       attr_accessor :stroke_color, :fill_color
-      attr_reader :children, :gui_state, :scroll_position, :scroll_target_position
+      attr_reader :children, :active_children, :gui_state, :scroll_position, :scroll_target_position
 
       def self.current_container
         @current_container
@@ -23,6 +23,7 @@ module CyberarmEngine
         @last_scroll_position = Vector.new(0, 0)
         @scroll_position = Vector.new(0, 0)
         @scroll_target_position = Vector.new(0, 0)
+        @scroll_velocity = Vector.new(0.0, 0.0)
         @scroll_chunk = 120
         @scroll_speed = 40
 
@@ -34,8 +35,50 @@ module CyberarmEngine
         @text_color = options[:color]
 
         @children = []
+        @active_children = [] if is_root?
 
         event(:window_size_changed)
+        event(:begin_drag)
+        event(:drag_update)
+        event(:end_drag)
+
+        subscribe :begin_drag do |_sender, x, y, _button|
+          @dragged = true
+          @drag_scroll_pos = @scroll_position.clone
+          @drag_start_pos = Vector.new(x, y)
+          @last_drag_pos = Vector.new(x, y)
+
+          :handled
+        end
+
+        subscribe :drag_update do |_sender, x, y, _button|
+          if is_a?(Stack)
+            target_pos = -@drag_scroll_pos.y + (@drag_start_pos.y - y)
+            @scroll_velocity.y = @last_drag_pos.y - y
+            # pp @scroll_velocity.y
+
+            @scroll_position.y = -target_pos
+            @scroll_target_position.y = -(target_pos + @scroll_velocity.y) # FIXME: improve velocity behavior
+          else # Flow
+          end
+
+          @last_drag_pos = Vector.new(x, y)
+
+          :handled
+        end
+
+        subscribe :end_drag do
+          @dragged = nil
+          @drag_scroll_pos = nil
+          @last_drag_pos = nil
+          @drag_start_pos = nil
+
+          :handled
+        end
+      end
+
+      def draggable?(button)
+        button == :left && styled(:scroll) && (height - max_scroll_height).negative?
       end
 
       def build
@@ -67,6 +110,8 @@ module CyberarmEngine
 
       def clear(&block)
         @children.clear
+
+        self.scroll_top = 0
 
         old_container = CyberarmEngine::Element::Container.current_container
 
@@ -105,8 +150,16 @@ module CyberarmEngine
       end
 
       def update
-        update_scroll if styled(:scroll)
-        @children.each(&:update)
+        super
+
+        if is_root?
+          update_scroll if styled(:scroll)
+
+          @active_children.select(&:visible?).select { |e| e.is_a?(Container) && e.styled(:scroll) }.each(&:update_scroll)
+          @active_children.select(&:visible?).each(&:update)
+
+          @gui_state.focused&.update if @gui_state.focused != self
+        end
       end
 
       # return nil if element was not hit, or array of hit elements if hit, includes self.
@@ -144,17 +197,19 @@ module CyberarmEngine
       end
 
       def update_scroll
-        dt = window.dt.clamp(0.000001, 0.025)
-        @scroll_position.x += (((@scroll_target_position.x - @scroll_position.x) * (@scroll_speed / 4.0) * 0.98) * dt).round
-        @scroll_position.y += (((@scroll_target_position.y - @scroll_position.y) * (@scroll_speed / 4.0) * 0.98) * dt).round
+        unless @dragged
+          dt = window.dt.clamp(0.000001, 0.025)
+          @scroll_position.x += (((@scroll_target_position.x - @scroll_position.x) * (@scroll_speed / 4.0) * 0.98) * dt).round
+          @scroll_position.y += (((@scroll_target_position.y - @scroll_position.y) * (@scroll_speed / 4.0) * 0.98) * dt).round
 
-        # Scrolled PAST top
-        if @scroll_position.y > 0
-          @scroll_target_position.y = 0
+          # Scrolled PAST top
+          if @scroll_position.y > 0
+            @scroll_target_position.y = 0
 
-        # Scrolled PAST bottom
-        elsif @scroll_position.y < -max_scroll_height
-          @scroll_target_position.y = -max_scroll_height
+          # Scrolled PAST bottom
+          elsif @scroll_position.y < -max_scroll_height
+            @scroll_target_position.y = -max_scroll_height
+          end
         end
 
         if @last_scroll_position != @scroll_position
@@ -186,6 +241,8 @@ module CyberarmEngine
         @cached_scroll_height = nil
 
         if is_root?
+          @active_children.clear
+
           @width  = @style.width = window.width
           @height = @style.height = window.height
         else
@@ -226,6 +283,8 @@ module CyberarmEngine
         # t = Gosu.milliseconds
         # Move children to parent after positioning
         @children.each do |child|
+          root.active_children << child if child.dynamic?
+
           child.x += (@x + styled(:border_thickness_left))
           child.y += (@y + styled(:border_thickness_top))
 
@@ -254,7 +313,13 @@ module CyberarmEngine
 
         recalculate_if_size_changed
 
+        @active_children.uniq! if is_root?
+
         # puts "TOOK: #{Gosu.milliseconds - s}ms to recalculate #{self.class}:0x#{self.object_id.to_s(16)}"
+      end
+
+      def dynamic?
+        styled(:scroll)
       end
 
       def layout
@@ -384,6 +449,8 @@ module CyberarmEngine
         else
           @scroll_position.y = 0
         end
+
+        @scroll_target_position.y = @scroll_position.y
       end
 
       def value

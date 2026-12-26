@@ -45,6 +45,7 @@ module CyberarmEngine
       @border_canvas = nil # BorderCanvas.new(element: self)
 
       @style_event = enabled? ? :default : :disabled
+      @last_style_event = @style_event
 
       stylize
 
@@ -62,6 +63,8 @@ module CyberarmEngine
     def stylize
       @style_event = :disabled unless enabled?
 
+      return unless @style.dirty? || @style_event != @last_style_event
+
       set_static_position
 
       set_color
@@ -74,6 +77,8 @@ module CyberarmEngine
       set_border
 
       root.gui_state.request_repaint
+
+      @last_style_event = @style_event
     end
 
     def styled(key)
@@ -369,8 +374,8 @@ module CyberarmEngine
       recalculate_if_size_changed
 
       if @style.dirty?
-        @style.mark_clean!
         stylize
+        @style.mark_clean!
       end
     end
 
@@ -381,6 +386,10 @@ module CyberarmEngine
     end
 
     def draggable?(_button)
+      false
+    end
+
+    def dynamic?
       false
     end
 
@@ -636,7 +645,7 @@ module CyberarmEngine
       root.gui_state.request_recalculate if @parent && !is_a?(ToolTip) && (width != old_width || height != old_height)
       root.gui_state.request_repaint if width != old_width || height != old_height
 
-      root.gui_state.active_menu.recalculate if root.gui_state.active_menu && root.gui_state.active_menu.parent == self
+      root.gui_state.active_menu.recalculate if root.gui_state.active_menu&.parent == self
     end
 
     def layout

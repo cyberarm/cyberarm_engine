@@ -40,7 +40,12 @@ module CyberarmEngine
 
       @menu = nil
       @min_drag_distance = 0
+
+      @mouse_moved = true
       @mouse_pos = Vector.new
+      @mouse_moved_at = Gosu.milliseconds
+      @mouse_over_element_at = Gosu.milliseconds
+      @last_mouse_pos = Vector.new(window.mouse_x, window.mouse_y)
     end
 
     def post_setup
@@ -132,7 +137,7 @@ module CyberarmEngine
         @menu.draw
       end
 
-      if @tip && @tip.value.length.positive?
+      if window.current_state == self && @tip && @tip.value.length.positive?
         Gosu.flush
 
         @tip.draw
@@ -166,6 +171,7 @@ module CyberarmEngine
       super
 
       if @active_width != window.width || @active_height != window.height
+        request_repaint
         request_recalculate
         @root_container.publish(:window_size_changed)
       end
@@ -176,55 +182,81 @@ module CyberarmEngine
       return unless window.has_focus?
       return unless window.current_state == self
 
-      # list of containers decending down to hit element
-      new_hit_elements = (@menu || @root_container).hit_element?(window.mouse_x, window.mouse_y)
-      # element the mouse is over, if any.
-      new_mouse_over = new_hit_elements&.find { |c| c.is_a?(CyberarmEngine::Element::Widget) } || new_hit_elements&.last
+      mouse_last_moved_ms = Gosu.milliseconds - @mouse_moved_at
+      same_element = @mouse_over
 
-      # is the currently hit element the same as last hit element?
-      same_element = @mouse_over && new_mouse_over == @mouse_over
+      if @mouse_moved
+        # list of containers decending down to hit element
+        new_hit_elements = (@menu || @root_container).hit_element?(window.mouse_x, window.mouse_y)
+        # element the mouse is over, if any.
+        new_mouse_over = new_hit_elements&.find { |c| c.is_a?(CyberarmEngine::Element::Widget) } || new_hit_elements&.last
 
-      unless @hit_elements == new_hit_elements
-        added_hit_elements = (new_hit_elements || []) - @hit_elements
-        removed_hit_elements = @hit_elements - (new_hit_elements || [])
+        # is the currently hit element the same as last hit element?
+        same_element = @mouse_over && new_mouse_over == @mouse_over
+        @mouse_over_element_at = Gosu.milliseconds unless same_element
 
-        added_hit_elements.each do |e|
-          e.publish(:enter)
-          e.publish(:hover)
+        unless @hit_elements == new_hit_elements
+          added_hit_elements = (new_hit_elements || []) - @hit_elements
+          removed_hit_elements = @hit_elements - (new_hit_elements || [])
+
+          added_hit_elements.each do |e|
+            e.publish(:enter)
+            e.publish(:hover)
+          end
+
+          removed_hit_elements.each do |e|
+            e.publish(:leave)
+          end
         end
 
-        removed_hit_elements.each do |e|
-          e.publish(:leave)
-        end
+        # set mouse_over to dragged element to prevent accidentally clicking buttons and the like
+        @mouse_over = @dragging_element || new_mouse_over
+        @hit_elements = new_hit_elements || []
+
+        redirect_holding_mouse_button(:left) if @mouse_over && Gosu.button_down?(Gosu::MS_LEFT)
+        redirect_holding_mouse_button(:middle) if @mouse_over && Gosu.button_down?(Gosu::MS_MIDDLE)
+        redirect_holding_mouse_button(:right) if @mouse_over && Gosu.button_down?(Gosu::MS_RIGHT)
       end
-
-      @mouse_over = new_mouse_over
-      @hit_elements = new_hit_elements || []
-
-      redirect_holding_mouse_button(:left) if @mouse_over && Gosu.button_down?(Gosu::MS_LEFT)
-      redirect_holding_mouse_button(:middle) if @mouse_over && Gosu.button_down?(Gosu::MS_MIDDLE)
-      redirect_holding_mouse_button(:right) if @mouse_over && Gosu.button_down?(Gosu::MS_RIGHT)
 
       # handle tooltip
       if same_element
-        if @mouse_over && (Gosu.milliseconds - @mouse_moved_at) > tool_tip_delay
-          @tip.value = @mouse_over.tip if @mouse_over
+        mouse_last_moved_over_element_ms = Gosu.milliseconds - @mouse_over_element_at
+
+        if @mouse_over && mouse_last_moved_over_element_ms > tool_tip_delay
+          old_tip_pos_x = @tip.x
+          old_tip_pos_y = @tip.y
+          old_tip_value = @tip.value
+
+          tip_changed = old_tip_value != @mouse_over.tip
+          @tip.value = @mouse_over.tip if tip_changed
+
           @tip.x = window.mouse_x
           @tip.x = 0 if @tip.x < 0
           @tip.x = window.width - @tip.width if @tip.x + @tip.width > window.width
           @tip.y = window.mouse_y - (@tip.height + 5)
           @tip.y = 0 if @tip.y < 0
           @tip.y = window.height - @tip.height if @tip.y + @tip.height > window.height
-          @tip.update
-          @tip.recalculate
+
+          if tip_changed || old_tip_pos_x != @tip.x || old_tip_pos_y != @tip.y
+            @tip.update
+            @tip.recalculate
+            request_repaint
+          end
         else
-          @tip.value = ""
+          @tip.value = "" unless @tip.value.empty?
         end
-      else
-        @mouse_moved_at = Gosu.milliseconds
       end
 
-      @last_mouse_pos = Vector.new(window.mouse_x, window.mouse_y)
+      current_mouse_pos = Vector.new(window.mouse_x, window.mouse_y)
+
+      if current_mouse_pos.distance(@last_mouse_pos).positive?
+        @mouse_moved_at = Gosu.milliseconds
+        @mouse_moved = true
+      else
+        @mouse_moved = false
+      end
+
+      @last_mouse_pos = current_mouse_pos
       @mouse_pos = @last_mouse_pos.clone
 
       @page&.update
@@ -354,8 +386,14 @@ module CyberarmEngine
     end
 
     def redirect_holding_mouse_button(button)
-      if !@dragging_element && @mouse_down_on[button] && @mouse_down_on[button].draggable?(button) && @mouse_pos.distance(@mouse_down_position[button]) > @min_drag_distance
-        @dragging_element = @mouse_down_on[button]
+      draggable_element = if @mouse_down_on[button]&.draggable?(button)
+                            @mouse_down_on[button]
+                          else
+                            @hit_elements.reverse.find { |e| e.draggable?(button) }
+                          end
+
+      if !@dragging_element && draggable_element && @mouse_down_position[button] && @mouse_pos.distance(@mouse_down_position[button]) > @min_drag_distance
+        @dragging_element = draggable_element
         @dragging_element.publish(:begin_drag, window.mouse_x, window.mouse_y, button)
       end
 

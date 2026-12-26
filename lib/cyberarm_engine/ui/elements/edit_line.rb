@@ -104,6 +104,10 @@ module CyberarmEngine
         keep_caret_visible
       end
 
+      def dynamic?
+        true # @focus || @style_event == :active
+      end
+
       def button_down(id)
         handle_keyboard_shortcuts(id)
       end
